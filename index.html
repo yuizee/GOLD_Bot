@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模型 1 交易帳本</title>
+<style>
+:root{color-scheme:light;--gray:#bdbdb9;--black:#000;--white:#fff;--up:#a8ffc4;--down:#ff5ccd}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--gray);color:var(--black);font:14px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums lining-nums}
+header,.hero,body>#out>p{width:min(1200px,100% - 48px);margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;padding:28px 0;border-bottom:1px solid var(--black)}
+h1{font:400 20px "Songti TC","Noto Serif TC",serif;letter-spacing:.35em}
+label{border:1px solid var(--black);padding:10px 22px;cursor:pointer}label:hover,label:focus-within{background:var(--black);color:var(--white)}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+.hero{display:grid;grid-template-columns:2.2fr 1fr;gap:64px;padding:80px 0;align-items:end}
+.hero p{letter-spacing:.3em}
+strong,.side b,h2{font-family:Didot,"Bodoni 72","Songti TC",serif;font-weight:400}
+strong{display:block;font-size:clamp(72px,14vw,188px);line-height:1;letter-spacing:-.02em}
+strong small{font-size:.35em}
+.side div{display:flex;justify-content:space-between;align-items:center;gap:16px;border-top:1px solid var(--black);padding:14px 0}
+.side b{font-size:28px}
+.chip{font-style:normal;background:var(--black);color:var(--white);padding:2px 14px}
+.stage{background:var(--black);color:var(--white);padding:24px max(24px,(100% - 1200px)/2) 96px}
+h2{font-size:24px;letter-spacing:.2em;margin:72px 0 28px;padding-bottom:12px;border-bottom:1px solid #fff3}
+svg{display:block;width:100%;height:auto;overflow:visible}text{fill:#fff;opacity:.65;font-size:12px}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{text-align:right;padding:18px 12px;border-bottom:1px solid #ffffff1f;font-weight:300}
+th{opacity:.6}th:first-child,td:first-child{text-align:left;padding-left:0}
+.up{color:var(--up);text-shadow:0 0 10px var(--up)}.down{color:var(--down);text-shadow:0 0 10px var(--down)}
+.empty{opacity:.65;padding:24px 0}
+@media(max-width:760px){.hero{grid-template-columns:1fr;gap:40px;padding:48px 0}}
+</style></head>
+<body>
+<header><h1>模型 1 交易帳本</h1><label>選擇 model1.jsonl<input type="file" id="file" accept=".jsonl,.txt"></label></header>
+<div id="out"></div>
+<script>
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"—").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money=v=>v==null?"—":v.toFixed(2);
+const signed=v=>v==null?"—":(v>0?"+":"")+v.toFixed(2);
+const cls=v=>v>0?"up":v<0?"down":"";
+const when=s=>new Date(s).toLocaleString("zh-TW",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
+const REASON={TP:"止盈",SL:"停損",CLOSE_OUT:"強制平倉"};
+const table=(head,rows)=>`<div class="wrap"><table><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr>${rows.join("")||`<tr><td colspan="${head.length}">還沒有紀錄</td></tr>`}</table></div>`;
+
+function chart(points,initial){
+  if(!points.length) return `<p class="empty">尚無本金紀錄。更新並執行 bot.py 後就會出現。</p>`;
+  const W=1100,H=420,T=20,B=34,v=points.map(p=>p.v).concat(initial??[]);
+  let lo=Math.min(...v),hi=Math.max(...v);const pad=(hi-lo)*.15||1;lo-=pad;hi+=pad;
+  const t=points.map(p=>Date.parse(p.t)),t0=t[0],span=t.at(-1)-t0;
+  const x=i=>span?(t[i]-t0)/span*(W-70):(W-70)/2,y=n=>T+(hi-n)*(H-T-B)/(hi-lo);
+  const line=points.map((p,i)=>x(i)+","+y(p.v)).join(" "),end=points.length-1;
+  const grid=[0,1,2,3,4].map(k=>{const n=lo+(hi-lo)*k/4;return `<line x2="${W-70}" y1="${y(n)}" y2="${y(n)}" stroke="#fff" opacity=".1"/><text x="${W}" y="${y(n)+4}" text-anchor="end">${n.toFixed(2)}</text>`}).join("");
+  const base=initial==null?"":`<line x2="${W-70}" y1="${y(initial)}" y2="${y(initial)}" stroke="#fff" opacity=".6" stroke-dasharray="4 6"/><text x="4" y="${y(initial)-6}">初始 ${initial.toFixed(2)}</text>`;
+  const color=initial==null||points[end].v===initial?"#fff":points[end].v>initial?"var(--up)":"var(--down)";
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="帳戶資金折線圖">${grid}${base}<polygon points="${x(0)},${H-B} ${line} ${x(end)},${H-B}" fill="#fff" opacity=".06"/><polyline fill="none" style="stroke:${color};filter:drop-shadow(0 0 5px ${color})" stroke-width="2" stroke-linejoin="round" points="${line}"/><circle cx="${x(end)}" cy="${y(points[end].v)}" r="5" style="fill:${color}"/><text x="0" y="${H-6}">${when(points[0].t)}</text><text x="${W-70}" y="${H-6}" text-anchor="end">${when(points[end].t)}</text></svg>`;
+}
+
+function bars(list){
+  if(!list.length) return `<p class="empty">尚無平倉紀錄。</p>`;
+  const max=Math.max(...list.map(c=>Math.abs(c.v)))||1,W=1100,H=160,step=W/Math.max(list.length,30);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="每筆盈虧"><line x2="${W}" y1="80" y2="80" stroke="#fff" opacity=".25"/>${list.map((c,i)=>{const h=Math.max(2,Math.abs(c.v)/max*74),col=c.v>=0?"var(--up)":"var(--down)";return `<rect x="${i*step}" y="${c.v>=0?80-h:80}" width="${step*.55}" height="${h}" style="fill:${col};filter:drop-shadow(0 0 6px ${col})"><title>${when(c.logged_at)}  ${signed(c.v)}</title></rect>`}).join("")}</svg>`;
+}
+
+function render(text){
+  let bad=0;const rows=[];
+  for(const l of text.split("\n")) if(l.trim()){try{rows.push(JSON.parse(l))}catch{bad++}}
+  const closes=rows.filter(r=>r.event==="CLOSE").map(r=>({...r,est:r.pnl==null,v:r.pnl??r.upl??null}));
+  const points=rows.filter(r=>typeof r.balance==="number").map(r=>({t:r.logged_at,v:r.balance}));
+  const known=closes.filter(c=>c.v!=null),total=known.reduce((a,c)=>a+c.v,0);
+  const wins=known.filter(c=>c.v>0).length,anyEst=known.some(c=>c.est);
+  const initial=rows.find(r=>r.event==="INIT")?.initial??null;
+  let peak=initial??-Infinity,dd=0;for(const p of points){peak=Math.max(peak,p.v);dd=Math.max(dd,(peak-p.v)/peak*100)}
+  const last=points.at(-1)?.v,[int,dec]=last==null?["—",""]:last.toFixed(2).split(".");
+  const stat=(n,v)=>`<div><span>${n}</span><b>${v}</b></div>`;
+  $("#out").innerHTML=
+    `<section class="hero"><div><p>帳戶本金 USD</p><strong>${int}<small>${dec?"."+dec:""}</small></strong></div>
+     <div class="side">${stat("初始本金",money(initial))}${stat("總報酬",initial&&last!=null?`<em class="chip ${cls(last-initial)}">${signed((last/initial-1)*100)}%</em>`:"—")}${stat("累計盈虧"+(anyEst?"(含估算)":""),`<em class="chip ${cls(total)}">${signed(total)}</em>`)}${stat("勝率",known.length?Math.round(wins/known.length*100)+"%":"—")}${stat("平倉筆數",closes.length)}${stat("最大回撤",points.length?dd.toFixed(2)+"%":"—")}</div></section>`+
+    (bad?`<p>有 ${bad} 行格式錯誤,已略過。</p>`:"")+
+    `<section class="stage"><h2>帳戶資金變化</h2>${chart(points,initial)}<h2>每筆盈虧</h2>${bars(known)}<h2>交易紀錄</h2>`+
+    table(["平倉時間","商品","方向","數量","出場","盈虧","本金"],closes.slice().reverse().map(c=>`<tr><td>${when(c.logged_at)}</td><td>${esc(c.epic)}</td><td>${c.direction==="BUY"?"做多":"做空"}</td><td>${esc(c.size)}</td><td>${REASON[c.reason]||"手動/其他"}</td><td class="${cls(c.v)}">${signed(c.v)}${c.est&&c.v!=null?" 估":""}</td><td>${money(c.balance)}</td></tr>`))+
+    `<h2>每日訊號</h2>`+
+    table(["記錄時間","結果","原因"],rows.filter(r=>r.event==="SIGNAL"||r.event==="ERROR").reverse().map(r=>`<tr><td>${when(r.logged_at)}</td><td>${r.event==="ERROR"?"錯誤":{BUY:"做多",SELL:"做空",SKIP:"不進場"}[r.action]}</td><td>${esc(r.reason??r.error)}</td></tr>`))+`</section>`;
+}
+$("#file").onchange=async e=>{const f=e.target.files[0];if(f){render(await f.text());e.target.value=""}};
+</script>
+</body></html>
