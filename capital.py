@@ -1,4 +1,3 @@
-#API 連線、帳戶名稱檢查
 """Capital.com 模擬帳戶(只讀)+ 帳戶名稱檢查。"""
 import os
 import threading
@@ -31,10 +30,24 @@ class Capital:
         s.headers.update({k: r.headers[k] for k in ("CST", "X-SECURITY-TOKEN")})
         self.s = s
         try:
-            self.account()          # 登入後立刻確認帳戶
+            self._switch()
+            self.account()          # 切換後立刻確認帳戶
         except Exception:
             self.s = None
             raise
+
+    def _switch(self):
+        name = os.environ["CAP_ACCOUNT_NAME"].strip()
+        ids = [a["accountId"] for a in self._get("/accounts")["accounts"]
+               if a["accountName"] == name]
+        if len(ids) != 1:
+            raise WrongAccount(f"找不到唯一的帳戶:{name}")
+        if ids[0] != self._get("/session")["accountId"]:
+            r = self.s.put(f"{BASE}/session", json={"accountId": ids[0]}, timeout=10)
+            r.raise_for_status()
+            for k in ("CST", "X-SECURITY-TOKEN"):
+                if k in r.headers:
+                    self.s.headers[k] = r.headers[k]
 
     def _get(self, path, **params):
         r = self.s.get(BASE + path, params=params, timeout=15)
