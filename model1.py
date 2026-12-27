@@ -1,9 +1,9 @@
-#模型 1 訊號和 log
 """模型 1:黃金日內動能。只算訊號,不下單。
 測試某一天(不寫 log):python model1.py 2026-12-23
 """
 import json
 import math
+import os
 import sys
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -14,7 +14,9 @@ import requests
 from capital import Capital
 
 NY = ZoneInfo("America/New_York")      # 自動處理夏令/冬令時間
-LOG = Path(__file__).with_name("logs") / "model1.jsonl"
+# Railway 上把 DATA_DIR 指到 Volume;本機不設就用專案資料夾
+DATA = Path(os.environ.get("DATA_DIR") or Path(__file__).parent)
+LOG = DATA / "logs" / "model1.jsonl"
 VERSION = "m1-v1"
 RISK, STOP, TARGET, ALLOC, MA = 0.01, 0.005, 0.01, 0.10, 50
 
@@ -113,7 +115,7 @@ def compute(api, day: date) -> dict:
 
 
 def write_log(event: str, data: dict):
-    LOG.parent.mkdir(exist_ok=True)
+    LOG.parent.mkdir(parents=True, exist_ok=True)
     row = {"logged_at": datetime.now(timezone.utc).isoformat(),
            "event": event, **data}
     with LOG.open("a", encoding="utf-8") as f:

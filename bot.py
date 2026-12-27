@@ -13,7 +13,7 @@ import model1
 import trader
 from capital import Capital, WrongAccount
 
-STATE = Path(__file__).with_name("state.json")
+STATE = model1.DATA / "state.json"
 CHANNEL = int(os.environ["DISCORD_CHANNEL_ID"])
 GUILD = discord.Object(id=int(os.environ["DISCORD_GUILD_ID"]))
 OWNER = int(os.environ["DISCORD_USER_ID"])
@@ -28,6 +28,7 @@ orders = asyncio.Lock()
 
 
 def save():
+    STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(state, indent=2))
 
 
@@ -273,6 +274,17 @@ async def close(interaction: discord.Interaction):
     except Exception as e:
         msg = f"平倉失敗({type(e).__name__}),請到 Capital.com 確認"
     await interaction.followup.send(msg, ephemeral=True)
+
+
+@bot.tree.command(name="log", description="下載交易 log", guild=GUILD)
+async def log_file(interaction: discord.Interaction):
+    if interaction.user.id != OWNER:
+        await interaction.response.send_message("沒有權限", ephemeral=True)
+    elif not model1.LOG.exists():
+        await interaction.response.send_message("還沒有 log", ephemeral=True)
+    else:
+        await interaction.response.send_message(
+            file=discord.File(model1.LOG), ephemeral=True)
 
 
 bot.run(os.environ["DISCORD_BOT_TOKEN"])
